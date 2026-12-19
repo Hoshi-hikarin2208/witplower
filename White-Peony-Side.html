@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>White Peony · Nocturne</title>
+<style>body{margin:0;background:#060411;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none}</style>
+</head>
+<body>
+<canvas aria-label="A luminous white peony floating over rippling water. Move to tilt, tap for sparks, space to pause.">
+</canvas>
+<script>
+const C=document.querySelector('canvas'),c=C.getContext('2d',{alpha:false}),{sin,cos,PI,pow,abs,sqrt}=Math,T=PI*2;
+const mirror=document.createElement('canvas');
+let W,H,S,mx=0,my=0,tx=0,ty=0,seed,burst=-10,clock=0,paused=false;
+
+function size() {
+  S=Math.min(devicePixelRatio,1800/Math.min(innerWidth,innerHeight));
+  W=C.width=innerWidth*S;
+  H=C.height=innerHeight*S;
+  S=Math.min(W/1000,H/1180);
+  mirror.width=W;
+  mirror.height=H
+}
+size();
+onresize=()=> {
+  size();
+  draw(clock)
+};
+
+function r() {
+  return (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+}
+
+function halo(x,y,w,h,col,a) {
+  c.save();
+  c.translate(x,y);
+  c.scale(w,h);
+  let g=c.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,col);
+  g.addColorStop(1,col+'00');
+  c.globalAlpha=a;
+  c.fillStyle=g;
+  c.fillRect(-1,-1,2,2);
+  c.restore()
+}
+
+function line(p,col,a,w) {
+  c.globalAlpha=a;
+  c.strokeStyle=col;
+  c.lineWidth=w;
+  c.beginPath();
+  for(let q of p)c.lineTo(...q);
+  c.stroke()
+}
+
+function star(x,y,b,k='#ffbb87') {
+  halo(x,y,b*7,b*7,k,.32);
+  halo(x,y,b*3,b*3,k,.85);
+  c.globalAlpha=1;
+  c.fillStyle='#fff6d7';
+  c.beginPath();
+  c.arc(x,y,b*.7,0,T);
+  c.fill();
+  if(b>1.65) {
+    halo(x,y,b*11,b*.35,k,.7);
+    halo(x,y,b*.35,b*9,k,.7)
+  }
+}
+
+function draw(t) {
+  // Inclination and roll keep the flower facing up and to the right.
+  let u=T*t/12,roll=.43+.058*sin(u)+mx*.19,ry=1.12+.049*cos(u)+my*.14;
+
+  function P(x,y,z) {
+    const Y=y*cos(ry)-z*sin(ry), Z=y*sin(ry)+z*cos(ry),f=2100/(2100-Z);
+    return [(x*cos(roll)-Y*sin(roll))*f,(Y*cos(roll)+x*sin(roll))*f]
+  }
+  c.setTransform(S,0,0,S,W/2,H/2-4*S);
+  c.globalCompositeOperation='source-over';
+  c.globalAlpha=1;
+  c.fillStyle='#050410';
+  c.fillRect(-W/S,-H/S,2*W/S,2*H/S);
+  c.globalCompositeOperation='lighter';
+  c.lineCap='round';
+  halo(-100,10,660,670,'#252d3e',.65);
+  halo(135,300,510,420,'#102454',.38);
+  seed=67;
+  for(let i=0; i<300; i++) {
+    let x=r()*1500-750,y=520-((r()*1380+t*115)%1380),b=r(),a=.5+.5*sin(u*3+i);
+    x+=32*sin(u+i);
+    if(i%13==0)halo(x,y,10*b,10*b,'#94cdff',.11*a);
+    else halo(x,y,2*b,2*b,'#ffd0ae',a*.65)
+  }
+  let base=325;
+  halo(-65,base,390,42,'#458fff',.26);
+  for(let i=0; i<32; i++) {
+    let a=r()*T,d=r()*149,p=[];
+    for(let j=0; j<=60; j++) {
+      let f=j/60;
+      p.push([-70*f+sin(f*PI)*(-21+mx*50)+d*sin(a+f*3+u)*sin(PI*f)**.78,base*f])
+    }
+    line(p,i%4?'#86bcff':'#ffefda',r()*.52,.51+r());
+  }
+  halo(-70,base,85,13,'#94ddff',.9);
+  for(let i=0; i<150; i++) {
+    let f=r(),x=-70+(r()-.5)*260*f;
+    halo(x,base-f*r()*42,2.8,2.8,'#9cdcff',r()*.7)
+  }
+  // Draw each tier from back to front so the nearer petals veil the core.
+
+  function petal(i,k,a) {
+    seed=2331+k*1073+i*31;
+    let A=cos(a),B=sin(a),L=[410,356,292,238,180,115,65][k]*(.91+.15*r()),
+    h=[88,175,242,296,343,362,373][k]+r()*58+13*sin(u+i*3+k),
+    width=[157,141,118,96,76,59,38][k],phase=r()*T,twist=(r()-.5)*44;
+
+    function V(s,v) {
+      let b=width*v*pow(s,.74)*(1.6-.86*s)+twist*s*s,
+      edge=sin(6*v+phase)*6+sin(13*v+phase)*2+sin(23*v+phase)*.9,
+      d=L*(sin(s*1.7)*.84+.14*s)+s**3*(edge-40*v*v)+sin(s*PI)*k*9,
+      z=h*(s*.51+s*s*.49)+s**4*(edge*.93-56*v*v+twist*v)+33*s*v*v+sin(PI*s)*sin(phase+5*v)*12;
+      if(k===0)z-=85*sin(PI*s);
+      return P(A*d-B*b,B*d+A*b,z)
+    }
+    let rim=[],outline=[];
+    for(let j=0; j<=24; j++)outline.push(V(j/24,-1));
+    for(let j=0; j<=68; j++)rim.push(V(1,j/34-1));
+    outline.push(...rim);
+    for(let j=24; j>=0; j--)outline.push(V(j/24,1));
+    c.beginPath();
+    for(let p of outline)c.lineTo(...p);
+    c.closePath();
+    let g=c.createLinearGradient(0,0,...V(1,0));
+    g.addColorStop(0,'#c2efff');
+    g.addColorStop(.42,'#283443');
+    g.addColorStop(.75,k<2?'#363d4c':'#786764');
+    g.addColorStop(.94,'#c5bdb6');
+    g.addColorStop(1,'#fffdf3');
+    c.globalCompositeOperation='source-over';
+    c.globalAlpha=k<2?.46:.66;
+    c.fillStyle=g;
+    c.fill();
+    c.globalCompositeOperation='lighter';
+    line(outline,'#d3ecff',.075,5);
+    line(outline,'#ffeacf',.45,1);
+    line(rim,'#fffde8',.09,7);
+    line(rim,'#fffaf2',.56,1.2);
+    for(let j=0; j<55; j++) {
+      let p=[],v=r()*2-1,f=.12+r()*.49,end=.79+r()*.21;
+      for(let l=0; l<=20; l++) {
+        let s=f+(end-f)*l/20;
+        p.push(V(s,v*(.65+.35*s)+.013*sin(13*s+phase)))
+      }
+      line(p,j%3?'#d9f1ff':'#ffdc90',r()**3*.34+.024,.37+r()*.65)
+    }
+    for(let j=0; j<46; j++) {
+      let [x,y]=V(.67+.33*r(),2*r()-1);
+      c.fillStyle='#fff5dd';
+      c.globalAlpha=r()*.72;
+      c.fillRect(x,y,1,1)
+    }
+    star(...V(1,sin(phase+u)),1.05+.88*cos(phase+u*3),'#ffefc6');
+  }
+  let tiers=[8,9,11,13,14,15,12],layers=[];
+  tiers.forEach((n,k)=> {
+    for(let i=0; i<n; i++) {
+      let a=T*i/n+k*2.4+.07*sin(i*19);
+      layers.push({i,k,a:a+.068*sin(u),z:sin(a)*(435-57*k)+k*16})
+    }
+  });
+  layers.sort((a,b)=>a.z-b.z);
+  for(let p of layers)if(p.z<110)petal(p.i,p.k,p.a);
+  seed=387;
+  halo(...P(0,0,355),158,143,'#ffe087',.84);
+  for(let i=0; i<93; i++) {
+    let a=r()*T,d=95*r(),h=352+r()*100,p=[];
+    for(let j=0; j<=14; j++) {
+      let f=j/14;
+      p.push(P(d*cos(a)*f,d*sin(a)*f,268+(h-268)*f))
+    }
+    line(p,'#ffdb72',.42,1.2);
+    star(...p[14],r()*2,'#ffce71')
+  }
+  for(let p of layers)if(p.z>=110)petal(p.i,p.k,p.a);
+  halo(0,0,152,128,'#b3edff',.58);
+  halo(0,0,63,54,'#fff7da',.85);
+  seed=921;
+  for(let i=0; i<120; i++) {
+    let f=(r()+t/6)%1,a=r()*T,d=(85+r()*430)*sqrt(f),x=d*cos(a),y=d*sin(a)-90*f;
+    star(x,y,1.65*r()*sin(PI*f)**.6,'#ffaf73')
+  }
+  let dt=t-burst;
+  if(dt>=0&&dt<2)for(let i=0; i<85; i++) {
+    let a=r()*T,d=sqrt(dt)*(100+r()*310);
+    star(d*cos(a),d*sin(a)-dt*48,2*(1-dt/2))
+  }
+  let Y=Math.round(H/2+(base-4)*S);
+  c.save();
+  c.resetTransform();
+  mirror.getContext('2d').drawImage(C,0,0);
+  c.globalCompositeOperation='source-over';
+  for(let j=0; j<H-Y; j+=2) {
+    let f=j/S,dx=S*(sin(f*.47+u*4)*5+sin(f*.153-u*3)*8+(r()-.5)*(.4*f+8));
+    c.globalAlpha=.67*Math.exp(-f/165);
+    let sy=Y-4-f*S*3.3;
+    if(sy>0)c.drawImage(mirror,0,sy,W,3,dx,Y+j,W,2)
+  }
+  c.restore();
+  for(let i=0; i<900; i++) {
+    let y=r()**2*160,x=(r()-.5)*(240+5*y)-70,w=2+r()**3*74;
+    halo(x,base+y,w,.27+r(),y<35?'#acccff':'#ffe4b1',r()*.35*(.55+.45*sin(i+u*3)))
+  }
+}
+onpointermove=e=> {
+  tx=e.clientX/innerWidth*2-1;
+  ty=e.clientY/innerHeight*2-1
+};
+onpointerdown=()=>burst=clock;
+document.addEventListener('pointerleave',()=>tx=ty=0);
+onpointerup=e=> {
+  if(e.pointerType==='touch')tx=ty=0
+};
+onkeydown=e=> {
+  if(e.code==='Space')paused=!paused
+};
+let last=0;
+
+function frame(now) {
+  if(!paused) {
+    clock+=Math.min(.09,(now-last)/1000);
+    mx+=(tx-mx)*.08;
+    my+=(ty-my)*.08;
+    draw(clock)
+  }
+  last=now;
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>
